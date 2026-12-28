@@ -673,22 +673,27 @@ int main()
      |----|---------|
      |operator>>|$O(p+t)$|
      |operator<<|$O(p+t)$|
-     |Matrix(建構子)|$O(p+t)$|
+     |Matrix(拷貝建構子)|$O(p+t)$|
      |~Matrix(解構子)|$O(p+t)$|
      |operator=|$O(p + t_{\text{old}} + t_{\text{new}})$|
      |operator+/operator-|$O(p + t_A + t_B)$|
      |operator*|$O\left(m \cdot n \cdot \left(\frac{t_A}{m} + \frac{t_B}{n}\right) + p + t_{\text{out}}\right)$|
      |transpose()|$O(p+t)$|
-3. 空間複雜度：
-     設a多項是有m個非零項，b多項是有n個非零項，相乘後有k個非零項
+2. 空間複雜度：
+     設矩陣為m*n，p=max(m,n)，非零項數分別為 $t_A$ , $t_B$ 或 $t$ ,av回收串列設其暫存節點數為 $t_{\text{av}}$
    
      |項目|空間複雜度|
      |----|---------|
-     |a多項式|$O(m)$|
-     |operator+/operator-|$O(m+n)$|
-     |operator*|$O(m*n)$|
-     |evaluate|$O(1)$|
-
+     |矩陣本身|$O(p+t)$|
+     |operator>>|$O(p+t)$|
+     |operator<<|$O(1)$|
+     |Matrix(拷貝建構子)|$O(p+t)$|
+     |~Matrix(解構子)|$O(1)$|
+     |operator=|$O(p + t_{\text{new}})$|
+     |operator+/operator-|$O(p + t_{\text{out}})$|
+     |operator*|$O(p + p_B + t_{\text{out}})$|
+     |transpose()|$O(p+t)$|
+     |回收池|$O(t_{\text{av}})$|
 ## 測試與驗證
 
 ### 測試案例
