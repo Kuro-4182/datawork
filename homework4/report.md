@@ -5,17 +5,18 @@
 ## 解題說明
 
 這題要製作Matrix類別用來儲存矩陣非零項的row,col,data
-
+使用operator+,operator-,operator*,實現矩陣相加,相減,相乘
+以及transpose()翻轉矩陣
 
 ### 解題策略
 
-1. 建立ChainNode、Chain與ChainIterator(Begin(),End())的架構
-2. 建立term與polynomial的基本架構
-3. 在term宣告coef與exp用來儲存係數與指數
-4. 用InsertTerm函式將coef & exp 儲存進 Chain 並實作自動擴充儲存空間
-5. 為了能有效率的debug，先實作輸入與輸出的運算子多載:重載>>&<<
-6. 實作計算功能: 多項式相加operator+，多項式相減operator-，多項式相乘operator*，多項式求值evaluate
-7. 完成主程式的輸入多項式，計算後輸出答案。
+1. 建立Triple結構用來儲存row,col與value
+2. 建立MatrixNode與Matrix的架構
+3. 規劃av回收串列,並在解構子中回收節點
+4. 實作copy constructor與operator=賦值運算子
+5. 為了能有效率的debug，先實作輸入與輸出的運算子多載:operator>>&<<
+6. 實作矩陣運算功能: 矩陣相加operator+，矩陣相減operator-，矩陣相乘operator*，矩陣翻轉Transpose()
+7. 完成主程式的輸入矩陣，計算後輸出答案。
 
 ## 程式實作
 
@@ -23,484 +24,660 @@
 
 ```cpp
 #include <iostream>
+#include <algorithm>
 
 using namespace std;
 
-struct term;
-template <class T> class polynomial;
-template <class T> class Chain;
-template <class T> class ChainIterator;
+struct Triple { int row, col, value; };
+class Matrix;
 
-/*ostream& operator<<(ostream& os, const polynomial& p);
-istream& operator>>(istream& is, polynomial& p);*/
-ostream& operator<<(ostream& os, const term& t);
-
-struct term{
-    /*friend polynomial<T>;
-    friend ostream& operator<<(ostream& os, const polynomial& p);
-    friend istream& operator>>(istream& is, polynomial& p);
-    friend ostream& operator<<(ostream& os, const term& t);*/
-
-    int coef;
-    int exp;
-
-    term(int c = 0, int e = 0) :coef(c), exp(e) {}
-    bool operator==(const term& other) const {
-        return coef == other.coef && exp == other.exp;
-    }
-};
-
-template <class T>
-class ChainNode {
-
-    template <class U> friend class polynomial;
-
-    friend class Chain<T>;
-    friend class ChainIterator<T>;
-    friend class polynomial<T>;
-    //friend ChainNode<T>* GetNode<T>();
-    //friend void RetNode<T>(ChainNode<T>* node);
-    friend ostream& operator<<(ostream& os, const polynomial<T>& x);
-    friend istream& operator>>(istream& is, polynomial<T>& x);
-private:
-    T data;
-    ChainNode<T>* link;
+class MatrixNode {
+    friend class Matrix;
+    friend istream& operator>>(istream&, Matrix&);
+    friend ostream& operator<<(ostream&, const Matrix&);
 public:
-    ChainNode() { link = 0; }
-    ChainNode(const T& data) { link = 0; this->data = data; }
-    ChainNode(const T& data, ChainNode<T>* link) { this->data = data; this->link = link; }
-};
-
-template <class T>
-class ChainIterator {
-    friend class Chain<T>;
-    friend class polynomial<T>;
-private:
-    ChainNode<T>* current;
-public:
-    ChainIterator(ChainNode<T>* node = 0) { current = node; }
-
-    T& operator*() const { return current->data; }
-    T* operator->() const { return &(current->data); }
-
-    ChainIterator<T>& operator++() {
-        current = current->link;
-        return *this;
-    }
-
-    bool operator==(const ChainIterator<T>& right) const {
-        return current == right.current;
-    }
-
-    bool operator!=(const ChainIterator<T>& right) const {
-        return current != right.current;
-    }
-
-};
-
-template<class T>
-class Chain {
-
-    template <class U> friend class polynomial;
-
-    friend class polynomial<T>;
-    friend ostream& operator<<(ostream& os, const polynomial<T>& x);
-    friend istream& operator>>(istream& is, polynomial<T>& x);
-public:
-    typedef ChainIterator<T> iterator;
-private:
-    ChainNode<T>* header = new ChainNode<T>;
-public:
-    Chain() { header->link = header; }
-
-    iterator Begin() const { return iterator(header->link); }
-    iterator End() const { return iterator(header); }
-
-    int IndexOf(const T& p) const {
-        ChainNode<T>* c = header->link;
-        int index = 0;
-
-        while (c != header) {
-            if (c->data == p)return index;
-            c = c->link;
-            index++;
-        }
-        return -1;
-    }
-
-    void Delete(int index) {
-        ChainNode<T>* d;
-
-        if (index == 0) {
-            d = header->link;
-            header->link = d->link;
-        }
+    MatrixNode(bool b, Triple* t) {
+        head = b;
+        if (b) { right = down = next = this; }
         else {
-            ChainNode<T>* p = header->link;
-            for (int i = 0; i < index - 1; i++) {
-                p = p->link;
-            }
-            d = p->link;
-            p->link = p->link->link;
+            right = down = nullptr;
+            next = nullptr;
+            triple = *t;
         }
-        delete d;
     }
-
-    void Insert(int index, const T& data) {
-        ChainNode<T>* i = new ChainNode<T>;
-
-        if (index == 0) {
-            i->link = header->link;
-            header->link = i;
-        }
-        else {
-            ChainNode<T>* p = header->link;
-            for (int j = 0; j < index - 1; j++) {
-                p = p->link;
-            }
-
-            i->link = p->link;
-            p->link = i;
-        }
-        i->data = data;
-    }
-
-    void Display() {
-        ChainNode<T>* p = header->link;
-        while (p != header)
-        {
-            cout << p->data << " -> ";
-            p = p->link;
-        }
-        //cout << "NULL" << endl;
-    }
+private:
+    MatrixNode* down, * right;
+    bool head;
+    union {
+        MatrixNode* next;
+        Triple triple;
+    };
 
 };
 
-ChainNode<term>* av = 0;
-
-/*ChainNode<term>* GetNode() {
-    if (av != 0) {
-        ChainNode<term>* node = av;
-        av = av->link;
-        node->link = 0;
-        return node;
-    }
-    return new ChainNode<term>;
-}
-
-void RetNode(ChainNode<term>* node) {
-    if (node == 0) return;
-    node->link = av;
-    av = node;
-}*/
-
-template <class T>
-class polynomial {
-    //friend istream& operator>>(istream& is, polynomial<T>& x);
-    //friend ostream& operator<<(ostream& os, const polynomial<T>& x);
-
-    friend istream& operator>>(istream& is, polynomial<T>& x) {
-        int n;
-        is >> n;
-        for (int i = 0; i < n; i++) {
-            int c, e;
-            is >> c >> e;
-            x.AppendTerm(c, e);
-        }
-        return is;
-    }
-
-    friend ostream& operator<<(ostream& os, const polynomial<T>& x) {
-        os << x.TermCount();
-        for (Chain<term>::iterator it = x.poly.Begin(); it != x.poly.End(); ++it) {
-            os << " " << it->coef << " " << it->exp;
-        }
-        return os;
-    }
-
-private:
-    Chain<term> poly;
-    static ChainNode<term>* av;
-
-    static ChainNode<term>* GetNode() {
-        if (av != 0) {
-            ChainNode<term>* node = av;
-            av = av->link;
-            node->link = 0;
-            return node;
-        }
-        return new ChainNode<term>;
-    }
-
-    static void RetNode(ChainNode<term>* node) {
-        if (node == 0) return;
-        node->link = av;
-        av = node;
-    }
-
+class Matrix {
+    friend istream& operator>>(istream&, Matrix&);
+    friend ostream& operator<<(ostream&, const Matrix&);
 public:
-    polynomial() {}
+    //Matrix(const Matrix& a);
+    Matrix() :headnode(nullptr) {}
+    ~Matrix() {
+        if (!headnode)return;
+        MatrixNode* x = headnode->right;
+        headnode->right = av;
+        av = headnode;
 
-    ~polynomial() {
-        if (poly.header->link != poly.header) {
-            ChainNode<term>* last = poly.header->link;
-            while (last->link != poly.header) {
-                last = last->link;
+        while (x != headnode) {
+            MatrixNode* y = x->right;
+            while (y != x) {
+                MatrixNode* nxt = y->right;
+                y->right = av;
+                av = y;
+                y = nxt;
             }
-            last->link = av;
-            av = poly.header->link;
-            poly.header->link = poly.header;
+            MatrixNode* nextHead = x->next;
+            x->right = av;
+            av = x;
+            x = nextHead;
         }
+        headnode = 0;
     }
 
-    polynomial(const polynomial& a) {
-        for (ChainNode<term>* p = a.poly.header->link; p != a.poly.header; p = p->link) {
-            AppendTerm(p->data.coef, p->data.exp);
-        }
-    }
+    Matrix(const Matrix& a) : headnode(nullptr) {
+        if (!a.headnode) return;
 
-    const polynomial& operator=(const polynomial& a) {
-        if (this == &a) return *this;
-        if (poly.header->link != poly.header) {
-            ChainNode<term>* last = poly.header->link;
-            while (last->link != poly.header) {
-                last = last->link;
-            }
-            last->link = av;
-            av = poly.header->link;
-            poly.header->link = poly.header;
-        }
-        for (ChainNode<term>* p = a.poly.header->link; p != a.poly.header; p = p->link) {
-            AppendTerm(p->data.coef, p->data.exp);
-        }
-        return *this;
-    }
-
-    int TermCount() const {
-        int count = 0;
-        for (ChainNode<term>* p = poly.header->link; p != poly.header; p = p->link) {
-            count++;
-        }
-        return count;
-    }
-
-    void AppendTerm(int coef, int exp) {
-        if (coef == 0) return;
-        ChainNode<term>* last = poly.header;
-        while (last->link != poly.header) {
-            last = last->link;
-        }
-        ChainNode<term>* node = GetNode();
-        node->data = term(coef, exp);
-        node->link = poly.header;
-        last->link = node;
-    }
-
-    polynomial operator+(const polynomial& b) const {
-        polynomial<T> res;
-        ChainNode<term>* pa = poly.header->link;
-        ChainNode<term>* pb = b.poly.header->link;
-
-        while (pa != poly.header && pb != b.poly.header) {
-            if (pa->data.exp == pb->data.exp) {
-                int sum = pa->data.coef + pb->data.coef;
-                if (sum != 0) res.AppendTerm(sum, pa->data.exp);
-                pa = pa->link;
-                pb = pb->link;
-            }
-            else if (pa->data.exp > pb->data.exp) {
-                res.AppendTerm(pa->data.coef, pa->data.exp);
-                pa = pa->link;
-            }
-            else {
-                res.AppendTerm(pb->data.coef, pb->data.exp);
-                pb = pb->link;
-            }
-        }
-
-        while (pa != poly.header) {
-            res.AppendTerm(pa->data.coef, pa->data.exp);
-            pa = pa->link;
-        }
-        while (pb != b.poly.header) {
-            res.AppendTerm(pb->data.coef, pb->data.exp);
-            pb = pb->link;
-        }
-        return res;
-    }
-
-    polynomial operator-(const polynomial& b) const {
-        polynomial<T> res;
-        ChainNode<term>* pa = poly.header->link;
-        ChainNode<term>* pb = b.poly.header->link;
-
-        while (pa != poly.header && pb != b.poly.header) {
-            if (pa->data.exp == pb->data.exp) {
-                int diff = pa->data.coef - pb->data.coef;
-                if (diff != 0) res.AppendTerm(diff, pa->data.exp);
-                pa = pa->link;
-                pb = pb->link;
-            }
-            else if (pa->data.exp > pb->data.exp) {
-                res.AppendTerm(pa->data.coef, pa->data.exp);
-                pa = pa->link;
-            }
-            else {
-                res.AppendTerm(-pb->data.coef, pb->data.exp);
-                pb = pb->link;
-            }
-        }
-
-        while (pa != poly.header) {
-            res.AppendTerm(pa->data.coef, pa->data.exp);
-            pa = pa->link;
-        }
-        while (pb != b.poly.header) {
-            res.AppendTerm(-pb->data.coef, pb->data.exp);
-            pb = pb->link;
-        }
-        return res;
-    }
-
-    void InsertTerm(int coef, int exp) {
-        if (coef == 0) return;
-
-        ChainNode<term>* prev = poly.header;
-        ChainNode<term>* curr = poly.header->link;
-
-        while (curr != poly.header && curr->data.exp > exp) {
-            prev = curr;
-            curr = curr->link;
-        }
-
-        if (curr != poly.header && curr->data.exp == exp) {
-            curr->data.coef += coef;
-            if (curr->data.coef == 0) {
-                prev->link = curr->link;
-                RetNode(curr);
-            }
+        Triple s = a.headnode->triple;
+        headnode = new MatrixNode(false, &s);
+        int p = max(s.row, s.col);
+        if (p == 0 || a.headnode->right == a.headnode) {
+            headnode->right = headnode;
             return;
         }
 
-        ChainNode<term>* node = GetNode();
-        node->data = term(coef, exp);
-        node->link = curr;
-        prev->link = node;
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* srcHead = a.headnode->right;
+        for (int i = 0; i < p; i++) {
+            MatrixNode* rowLast = head[i];
+            for (MatrixNode* cur = srcHead->right; cur != srcHead; cur = cur->right) {
+                Triple t = cur->triple;
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+            }
+            rowLast->right = head[i];
+            srcHead = srcHead->next;
+        }
+
+        for (int i = 0; i < s.col; i++) {
+            colLast[i]->down = head[i];
+        }
+        for (int i = 0; i < p - 1; i++) {
+            head[i]->next = head[i + 1];
+        }
+        head[p - 1]->next = headnode;
+        headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
     }
 
-    polynomial operator*(const polynomial& b) const {
-        polynomial<T> res;
-        for (ChainNode<term>* pa = poly.header->link; pa != poly.header; pa = pa->link) {
-            for (ChainNode<term>* pb = b.poly.header->link; pb != b.poly.header; pb = pb->link) {
-                int c = pa->data.coef * pb->data.coef;
-                int e = pa->data.exp + pb->data.exp;
-                res.InsertTerm(c, e);
+    Matrix& operator=(const Matrix& a) {
+        if (this == &a) return *this;
+
+        if (headnode) {
+            MatrixNode* x = headnode->right;
+            headnode->right = av;
+            av = headnode;
+
+            while (x != headnode) {
+                MatrixNode* y = x->right;
+                while (y != x) {
+                    MatrixNode* nxt = y->right;
+                    y->right = av;
+                    av = y;
+                    y = nxt;
+                }
+                MatrixNode* nextHead = x->next;
+                x->right = av;
+                av = x;
+                x = nextHead;
             }
+            headnode = nullptr;
         }
+
+        if (!a.headnode) return *this;
+
+        Triple s = a.headnode->triple;
+        headnode = new MatrixNode(false, &s);
+        int p = max(s.row, s.col);
+        if (p == 0 || a.headnode->right == a.headnode) {
+            headnode->right = headnode;
+            return *this;
+        }
+
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* srcHead = a.headnode->right;
+        for (int i = 0; i < p; i++) {
+            MatrixNode* rowLast = head[i];
+            for (MatrixNode* cur = srcHead->right; cur != srcHead; cur = cur->right) {
+                Triple t = cur->triple;
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+            }
+            rowLast->right = head[i];
+            srcHead = srcHead->next;
+        }
+
+        for (int i = 0; i < s.col; i++) {
+            colLast[i]->down = head[i];
+        }
+        for (int i = 0; i < p - 1; i++) {
+            head[i]->next = head[i + 1];
+        }
+        head[p - 1]->next = headnode;
+        headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
+        return *this;
+    }
+
+    Matrix Transpose() const {
+        Matrix res;
+        if (!headnode) return res;
+
+        Triple s = headnode->triple;
+        Triple ts{ s.col, s.row, s.value };
+        res.headnode = new MatrixNode(false, &ts);
+
+        int p = max(ts.row, ts.col);
+        if (p == 0 || headnode->right == headnode) {
+            res.headnode->right = res.headnode;
+            return res;
+        }
+
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* srcHead = headnode->right;
+        for (int i = 0; i < p; i++) {
+            MatrixNode* rowLast = head[i];
+            for (MatrixNode* cur = srcHead->right; cur != srcHead; cur = cur->right) {
+                Triple t{ cur->triple.col, cur->triple.row, cur->triple.value };
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+            }
+            rowLast->right = head[i];
+            srcHead = srcHead->next;
+        }
+
+        for (int i = 0; i < ts.col; i++) colLast[i]->down = head[i];
+        for (int i = 0; i < p - 1; i++) head[i]->next = head[i + 1];
+        head[p - 1]->next = res.headnode;
+        res.headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
         return res;
     }
 
-    float Evaluate(float x) const {
-        float sum = 0.0f;
-        for (ChainNode<term>* p = poly.header->link; p != poly.header; p = p->link) {
-            float power = 1.0f;
-            int exp = p->data.exp;
-            if (exp > 0) {
-                for (int i = 0; i < exp; i++) {
-                    power *= x;
-                }
-            }
-            else if (exp < 0) {
-                for (int i = 0; i < -exp; i++) {
-                    power /= x;
-                }
-            }
-            sum += p->data.coef * power;
+    Matrix operator+(const Matrix& b) const {
+        Matrix res;
+        if (!headnode || !b.headnode) return res;
+
+        Triple sa = headnode->triple;
+        Triple sb = b.headnode->triple;
+        if (sa.row != sb.row || sa.col != sb.col) {
+            cerr << "Matrix dimension mismatch in operator+\n";
+            return res;
         }
-        return sum;
+
+        int rows = sa.row, cols = sa.col;
+        int p = max(rows, cols);
+        Triple sr{ rows, cols, 0 };
+        res.headnode = new MatrixNode(false, &sr);
+
+        if (p == 0) {
+            res.headnode->right = res.headnode;
+            return res;
+        }
+
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* ha = headnode->right;
+        MatrixNode* hb = b.headnode->right;
+        int nnz = 0;
+
+        for (int r = 0; r < p; r++) {
+            MatrixNode* pa = ha->right;
+            MatrixNode* pb = hb->right;
+            MatrixNode* rowLast = head[r];
+
+            while (pa != ha && pb != hb) {
+                if (pa->triple.col < pb->triple.col) {
+                    Triple t = pa->triple;
+                    MatrixNode* node = new MatrixNode(false, &t);
+                    rowLast = rowLast->right = node;
+                    colLast[t.col] = colLast[t.col]->down = node;
+                    nnz++;
+                    pa = pa->right;
+                }
+                else if (pb->triple.col < pa->triple.col) {
+                    Triple t = pb->triple;
+                    MatrixNode* node = new MatrixNode(false, &t);
+                    rowLast = rowLast->right = node;
+                    colLast[t.col] = colLast[t.col]->down = node;
+                    nnz++;
+                    pb = pb->right;
+                }
+                else {
+                    int sum = pa->triple.value + pb->triple.value;
+                    if (sum != 0) {
+                        Triple t{ r, pa->triple.col, sum };
+                        MatrixNode* node = new MatrixNode(false, &t);
+                        rowLast = rowLast->right = node;
+                        colLast[t.col] = colLast[t.col]->down = node;
+                        nnz++;
+                    }
+                    pa = pa->right;
+                    pb = pb->right;
+                }
+            }
+
+            while (pa != ha) {
+                Triple t = pa->triple;
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+                nnz++;
+                pa = pa->right;
+            }
+
+            while (pb != hb) {
+                Triple t = pb->triple;
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+                nnz++;
+                pb = pb->right;
+            }
+
+            rowLast->right = head[r];
+            ha = ha->next;
+            hb = hb->next;
+        }
+
+        res.headnode->triple.value = nnz;
+
+        for (int c = 0; c < cols; c++) colLast[c]->down = head[c];
+        for (int i = 0; i < p - 1; i++) head[i]->next = head[i + 1];
+        head[p - 1]->next = res.headnode;
+        res.headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
+        return res;
     }
 
-}; template <class T>
-    ChainNode<term>* polynomial<T>::av = 0;
+    Matrix operator-(const Matrix& b) const {
+        Matrix res;
+        if (!headnode || !b.headnode) return res;
 
-/*istream& operator>>(istream& is, polynomial& x) {
-    int n;
-    is >> n;
-    for (int i = 0; i < n; i++) {
-        int c, e;
-        is >> c >> e;
-        x.AppendTerm(c, e);
+        Triple sa = headnode->triple;
+        Triple sb = b.headnode->triple;
+        if (sa.row != sb.row || sa.col != sb.col) {
+            cerr << "Matrix dimension mismatch in operator-\n";
+            return res;
+        }
+
+        int rows = sa.row, cols = sa.col;
+        int p = max(rows, cols);
+        Triple sr{ rows, cols, 0 };
+        res.headnode = new MatrixNode(false, &sr);
+
+        if (p == 0) {
+            res.headnode->right = res.headnode;
+            return res;
+        }
+
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* ha = headnode->right;
+        MatrixNode* hb = b.headnode->right;
+        int nnz = 0;
+
+        for (int r = 0; r < p; r++) {
+            MatrixNode* pa = ha->right;
+            MatrixNode* pb = hb->right;
+            MatrixNode* rowLast = head[r];
+
+            while (pa != ha && pb != hb) {
+                if (pa->triple.col < pb->triple.col) {
+                    Triple t = pa->triple;
+                    MatrixNode* node = new MatrixNode(false, &t);
+                    rowLast = rowLast->right = node;
+                    colLast[t.col] = colLast[t.col]->down = node;
+                    nnz++;
+                    pa = pa->right;
+                }
+                else if (pb->triple.col < pa->triple.col) {
+                    Triple t{ r, pb->triple.col, -pb->triple.value };
+                    MatrixNode* node = new MatrixNode(false, &t);
+                    rowLast = rowLast->right = node;
+                    colLast[t.col] = colLast[t.col]->down = node;
+                    nnz++;
+                    pb = pb->right;
+                }
+                else {
+                    int diff = pa->triple.value - pb->triple.value;
+                    if (diff != 0) {
+                        Triple t{ r, pa->triple.col, diff };
+                        MatrixNode* node = new MatrixNode(false, &t);
+                        rowLast = rowLast->right = node;
+                        colLast[t.col] = colLast[t.col]->down = node;
+                        nnz++;
+                    }
+                    pa = pa->right;
+                    pb = pb->right;
+                }
+            }
+
+            while (pa != ha) {
+                Triple t = pa->triple;
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+                nnz++;
+                pa = pa->right;
+            }
+
+            while (pb != hb) {
+                Triple t{ r, pb->triple.col, -pb->triple.value };
+                MatrixNode* node = new MatrixNode(false, &t);
+                rowLast = rowLast->right = node;
+                colLast[t.col] = colLast[t.col]->down = node;
+                nnz++;
+                pb = pb->right;
+            }
+
+            rowLast->right = head[r];
+            ha = ha->next;
+            hb = hb->next;
+        }
+
+        res.headnode->triple.value = nnz;
+
+        for (int c = 0; c < cols; c++) colLast[c]->down = head[c];
+        for (int i = 0; i < p - 1; i++) head[i]->next = head[i + 1];
+        head[p - 1]->next = res.headnode;
+        res.headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
+        return res;
     }
+
+    Matrix operator*(const Matrix& b) const {
+        Matrix res;
+        if (!headnode || !b.headnode) return res;
+
+        Triple sa = headnode->triple;
+        Triple sb = b.headnode->triple;
+        if (sa.col != sb.row) {
+            cerr << "Matrix dimension mismatch in operator*\n";
+            return res;
+        }
+
+        int rows = sa.row, cols = sb.col;
+        int p = max(rows, cols);
+        Triple sr{ rows, cols, 0 };
+        res.headnode = new MatrixNode(false, &sr);
+
+        if (p == 0 || headnode->right == headnode || b.headnode->right == b.headnode) {
+            res.headnode->right = res.headnode;
+            return res;
+        }
+
+        // 收集 B 各欄的表頭指標（B 的表頭環長度為 pbMax = max(sb.row, sb.col)）
+        int pbMax = max(sb.row, sb.col);
+        MatrixNode** bColHead = new MatrixNode * [pbMax];
+        MatrixNode* bh = b.headnode->right;
+        for (int j = 0; j < pbMax; j++) {
+            bColHead[j] = bh;
+            bh = bh->next;
+        }
+
+        MatrixNode** head = new MatrixNode * [p];
+        MatrixNode** colLast = new MatrixNode * [p];
+        for (int i = 0; i < p; i++) {
+            head[i] = new MatrixNode(true, nullptr);
+            head[i]->next = head[i];
+            colLast[i] = head[i];
+        }
+
+        MatrixNode* ah = headnode->right;
+        int nnz = 0;
+
+        for (int i = 0; i < rows; i++) {
+            MatrixNode* rowLast = head[i];
+            if (ah->right != ah) {
+                for (int j = 0; j < cols; j++) {
+                    int sum = 0;
+                    MatrixNode* pa = ah->right;
+                    MatrixNode* pb = bColHead[j]->down;
+
+                    while (pa != ah && pb != bColHead[j]) {
+                        if (pa->triple.col < pb->triple.row) {
+                            pa = pa->right;
+                        }
+                        else if (pa->triple.col > pb->triple.row) {
+                            pb = pb->down;
+                        }
+                        else {
+                            sum += pa->triple.value * pb->triple.value;
+                            pa = pa->right;
+                            pb = pb->down;
+                        }
+                    }
+
+                    if (sum != 0) {
+                        Triple t{ i, j, sum };
+                        MatrixNode* node = new MatrixNode(false, &t);
+                        rowLast = rowLast->right = node;
+                        colLast[j] = colLast[j]->down = node;
+                        nnz++;
+                    }
+                }
+            }
+            rowLast->right = head[i];
+            ah = ah->next;
+        }
+
+        // 補齊 rows 之後的空列表頭（若 cols > rows）
+        for (int i = rows; i < p; i++) {
+            head[i]->right = head[i];
+        }
+
+        res.headnode->triple.value = nnz;
+
+        for (int c = 0; c < cols; c++) colLast[c]->down = head[c];
+        for (int i = 0; i < p - 1; i++) head[i]->next = head[i + 1];
+        head[p - 1]->next = res.headnode;
+        res.headnode->right = head[0];
+
+        delete[] colLast;
+        delete[] head;
+        delete[] bColHead;
+        return res;
+    }
+
+private:
+    MatrixNode* headnode;
+    static MatrixNode* av;
+};
+
+MatrixNode* Matrix::av = nullptr;
+
+istream& operator>>(istream& is, Matrix& matrix) {
+    Triple s;
+    is >> s.row >> s.col >> s.value;
+    int p = max(s.row, s.col);
+    matrix.headnode = new MatrixNode(false, &s);
+    if (p == 0) { matrix.headnode->right = matrix.headnode; return is; }
+    MatrixNode** head = new MatrixNode * [p];
+    for (int i = 0; i < p; i++) {
+        head[i] = new MatrixNode(true, 0);
+        head[i]->next = head[i];
+    }
+    int currentRow = 0;
+    MatrixNode* last = head[0];
+
+    for (int i = 0; i < s.value; i++) {
+        Triple t;
+        is >> t.row >> t.col >> t.value;
+        if (t.row > currentRow) {
+            last->right = head[currentRow];
+            currentRow = t.row;
+            last = head[currentRow];
+        }
+        last = last->right = new MatrixNode(false, &t);
+        head[t.col]->next = head[t.col]->next->down = last;
+    }
+    last->right = head[currentRow];
+    for (int i = 0; i < s.col; i++)head[i]->next->down = head[i];
+    for (int i = 0; i < p - 1; i++)head[i]->next = head[i + 1];
+    head[p - 1]->next = matrix.headnode;
+    matrix.headnode->right = head[0];
+    delete[]head;
     return is;
 }
 
-ostream& operator<<(ostream& os, const polynomial& x) {
-    os << x.TermCount();
-    for (ChainNode<term>* p = x.poly.header->link; p != x.poly.header; p = p->link) {
-        os << " " << p->data.coef << " " << p->data.exp;
+ostream& operator<<(ostream& os, const Matrix& matrix) {
+    if (!matrix.headnode) return os;
+
+    const Triple& s = matrix.headnode->triple;
+    os << s.row << " " << s.col << " " << s.value << "\n";
+
+    int p = max(s.row, s.col);
+    if (p == 0 || matrix.headnode->right == matrix.headnode) return os;
+
+    MatrixNode* h = matrix.headnode->right;
+    for (int i = 0; i < p; i++) {
+        for (MatrixNode* cur = h->right; cur != h; cur = cur->right) {
+            os << cur->triple.row << " "
+                << cur->triple.col << " "
+                << cur->triple.value << "\n";
+        }
+        h = h->next;
     }
     return os;
-}*/
+}
 
-ostream& operator<<(ostream& os, const term& t) {
-    os << "(" << t.coef << "X^ " << t.exp << ")";
-    return os;
+void showlist() {
+    cout << "==========list==========" << endl;
+    cout << "1.相加" << endl;
+    cout << "2.相減" << endl;
+    cout << "3.相乘" << endl;
+    cout << "4.翻轉" << endl;
+    cout << "5.顯示" << endl;
+    cout << "0.結束" << endl;
 }
 
 int main()
 {
+    Matrix a, b;
+    cout << "輸入A矩陣:" << endl;
+    cin >> a;
+    cout << "輸入B矩陣:" << endl;
+    cin >> b;
 
-    Chain<int> x;
-    x.Insert(0, 30);
-    x.Insert(0, 20);
-    x.Insert(0, 10);
+    cout << "=== A ===\n" << a;
+    cout << "=== B ===\n" << b;
 
-    Chain<int>::iterator xHere = x.Begin();
-    Chain<int>::iterator xEnd = x.End();
-
-    cout << "Chain<int> 走訪：";
-    for (; xHere != xEnd; ++xHere) {
-        cout << *xHere << " ";
+    showlist();
+    int c;
+    while (cin >> c && c != 0) {
+        switch (c) {
+        case 1: {
+            cout << a + b;
+            break;
+        }
+        case 2: {
+            cout << a - b;
+            break;
+        }
+        case 3: {
+            cout << a * b;
+            break;
+        }
+        case 4: {
+            cout << "請輸入要翻轉的矩陣(1.A, 2.B):";
+            int n;
+            cin >> n;
+            if (n == 1)cout << a.Transpose();
+            else if (n == 2) cout << b.Transpose();
+            break;
+        }
+        case 5: {
+            cout << "===== A ===== " << endl;
+            cout << a;
+            cout << "===== B ===== " << endl;
+            cout << b;
+            break;
+        }
+        }
+        showlist();
     }
-    cout << endl;
-
-    polynomial<int> p1, p2;
-    // 輸入範例：2 3 2 5 0  代表 2 項：3x^2 + 5x^0
-    cout << "請輸入 p1（格式：n c1 e1 c2 e2 ...）：" << endl;
-    cin >> p1;
-    cout << "請輸入 p2（格式：n c1 e1 c2 e2 ...）：" << endl;
-    cin >> p2;
-
-    cout << "p1 = " << p1 << endl;
-    cout << "p2 = " << p2 << endl;
-    cout << "p1 + p2 = " << (p1 + p2) << endl;
-    cout << "p1 - p2 = " << (p1 - p2) << endl;
-    cout << "p1 * p2 = " << (p1 * p2) << endl;
-    cout << "p1.Evaluate(2.0f) = " << p1.Evaluate(2.0f) << endl;
-
-    polynomial<int> p3(p1);
-    cout << "複製建構 p3 = " << p3 << endl;
-
-    p3 = p2;
-    cout << "指派後 p3 = " << p3 << endl;
-
-    return 0;
 }
 ```
 
 ## 效能分析
 
 1. 時間複雜度：
-     設a多項是有m個非零項，b多項是有n個非零項，相乘後有k個非零項
+     設矩陣為m*n，p=max(m,n)，非零項數分別為ta,tb或t。
      |項目|時間複雜度|
      |----|---------|
-     |GetNode/RetNode|$O(1)$|
-     |InserTerm|$O(m)$|
-     |operator+/operator-|$O(m+n)$|
-     |operator*|$O(m*n*k)$|
-     |evaluate|$O(m)$|
-2. 空間複雜度：
+     |operator>>|$O(p+t)$|
+     |operator<<|$O(p+t)$|
+     |Matrix(建構子)|$O(p+t)$|
+     |~Matrix(解構子)|$O(p+t)$|
+     |operator=|$O(p+told+tnew)$|
+     |operator+/operator-|$O(p+ta+tb)$|
+     |operator*|$O(m*n*(ta/m+tb/n)+p+tout)$|
+3. 空間複雜度：
      設a多項是有m個非零項，b多項是有n個非零項，相乘後有k個非零項
      |項目|空間複雜度|
      |----|---------|
