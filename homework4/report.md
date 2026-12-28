@@ -667,7 +667,8 @@ int main()
 ## 效能分析
 
 1. 時間複雜度：
-     設矩陣為m*n，p=max(m,n)，非零項數分別為ta,tb或t。
+     設矩陣為m*n，p=max(m,n)，非零項數分別為ta,tb或t
+   
      |項目|時間複雜度|
      |----|---------|
      |operator>>|$O(p+t)$|
@@ -677,8 +678,10 @@ int main()
      |operator=|$O(p+told+tnew)$|
      |operator+/operator-|$O(p+ta+tb)$|
      |operator*|$O(m*n*(ta/m+tb/n)+p+tout)$|
+     |transpose()|$O(p+t)$|
 3. 空間複雜度：
      設a多項是有m個非零項，b多項是有n個非零項，相乘後有k個非零項
+   
      |項目|空間複雜度|
      |----|---------|
      |a多項式|$O(m)$|
