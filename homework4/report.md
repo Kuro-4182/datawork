@@ -704,10 +704,10 @@ int main()
 | | 同上 | 同上 | 相減 | `3 3 4`<br>`0 0 10`<br>`1 2 1`<br>`2 1 -4`<br>`2 2 -6` | `3 3 4`<br>`0 0 10`<br>`1 2 1`<br>`2 1 -4`<br>`2 2 -6` |
 | | 同上 | 同上 | 相乘 | `3 3 3`<br>`0 0 -25`<br>`1 2 18`<br>`2 2 -8` | `3 3 3`<br>`0 0 -25`<br>`1 2 18`<br>`2 2 -8` |
 | | 同上 | `/` | 翻轉(A) | `3 3 3`<br>`0 0 5`<br>`2 1 3`<br>`1 2 -4` | `3 3 3`<br>`0 0 5`<br>`2 1 3`<br>`1 2 -4` |
-| 測試二 | `2 3 2`<br>`0 2 4`<br>`1 0 2` | `3 4 2`<br>`0 1 3`<br>`2 3 5` | 相加 | `Matrix dimension mismatch in operator+` |
-| | 同上 | 同上 | 相減 | `Matrix dimension mismatch in operator-` |
-| | 同上 | 同上 | 相乘 | `2 4 2`<br>`0 3 20`<br>`1 1 6` |
-| | 同上 | `/` | 翻轉（A） | `3 2 2`<br>`0 1 2`<br>`2 0 4` |
+| 測試二 | `2 3 2`<br>`0 2 4`<br>`1 0 2` | `3 4 2`<br>`0 1 3`<br>`2 3 5` | 相加 | `Matrix dimension mismatch in operator+` | `Matrix dimension mismatch in operator+` |
+| | 同上 | 同上 | 相減 | `Matrix dimension mismatch in operator-` | `Matrix dimension mismatch in operator-` |
+| | 同上 | 同上 | 相乘 | `2 4 2`<br>`0 3 20`<br>`1 1 6` | `2 4 2`<br>`0 3 20`<br>`1 1 6` |
+| | 同上 | `/` | 翻轉（A） | `3 2 2`<br>`0 1 2`<br>`2 0 4` | `3 2 2`<br>`2 0 4`<br>`0 1 2` |
 | 測試三 | `2 2 0` | `2 2 0` | 相加 | `2 2 0` |
 | | 同上 | 同上 | 相減 | `2 2 0` |
 | | 同上 | 同上 | 相乘 | `2 2 0` |
